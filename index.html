@@ -95,8 +95,6 @@ button.alt{background:transparent;color:var(--accent);border:1px solid var(--acc
     <label>Patente / Equipo <input id="patente"></label>
     <label>Semana del <input id="semanaDel" type="date"></label>
     <label>Al <input id="semanaAl" type="date"></label>
-    <label>Turno <select id="turno"><option value="">—</option><option>Día</option><option>Noche</option><option>Otro</option></select></label>
-    <label>Supervisor <input id="supervisor"></label>
   </div>
 </section>
 
@@ -165,7 +163,7 @@ const PREG = [
  "¿Considero que NO estoy en condiciones seguras para conducir?"
 ];
 const DIAS = ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
-const CAMPOS = ["rut","conductor","empresa","faena","patente","semanaDel","semanaAl","turno","supervisor","firmaConductor","firmaSupervisor","fechaChequeo"];
+const CAMPOS = ["rut","conductor","empresa","faena","patente","semanaDel","semanaAl","firmaConductor","firmaSupervisor","fechaChequeo"];
 
 let state = { header:{}, resp: DIAS.map(()=>Array(11).fill("")) };
 let db = null, currentId = null;
