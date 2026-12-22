@@ -123,7 +123,9 @@ const firebaseConfig = {
   appId: "1:1015091884530:web:fdc2149ce7ed3e0599bb6b"
 };
 // Correos autorizados (también deben estar en firestore.rules).
-const SUPERVISORES = [];
+const SUPERVISORES = ["cecilia.cereceda@gmail.com", "larry.cereceda@gmail.com"];
+// Solo el administrador puede eliminar registros.
+const ADMINISTRADORES = ["larry.cereceda@gmail.com"];
 
 const PREG = [
  "¿Dormí menos de 6 horas en las últimas 24 horas?",
@@ -275,6 +277,7 @@ function iniciarApp(email){
   $("btnNew").onclick = newRecord;
   $("btnDelete").onclick = removeRec;
   $("btnBackup").onclick = backup;
+  if(!ADMINISTRADORES.map(s=>s.toLowerCase()).includes(email)) $("btnDelete").classList.add("hidden");
   refreshList();
 }
 
