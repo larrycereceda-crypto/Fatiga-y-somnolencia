@@ -11,10 +11,11 @@ service cloud.firestore {
         ];
     }
 
-    // Solo administradores (misma lista que ADMINISTRADORES en index.html).
+    // Quienes pueden eliminar (misma lista que ADMINISTRADORES en index.html).
     function administrador() {
       return autorizado()
         && request.auth.token.email in [
+          "cecilia.cereceda@gmail.com",
           "larry.cereceda@gmail.com"
         ];
     }
