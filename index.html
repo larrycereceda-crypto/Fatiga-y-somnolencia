@@ -265,7 +265,7 @@ function hashCorto(s){
 function mostrarComprobante(){
   const idx = diaPermitido;
   const res = dayResult(state.resp[idx]);
-  const hora = new Date().toLocaleString("es-CL", {timeZone:"America/Santiago"});
+  const hora = fechaHoraChile();
   const codigo = hashCorto(currentId + "|" + state.updated);
   $("compBody").innerHTML = `
     <table style="min-width:0">
@@ -286,7 +286,7 @@ function mostrarComprobante(){
 async function save(){
   // Fecha y hora del registro: la fija el trabajador al guardar y no cambia después.
   if(auth.currentUser.isAnonymous || !$("fechaChequeo").value){
-    $("fechaChequeo").value = new Date().toLocaleString("es-CL", {timeZone:"America/Santiago"});
+    $("fechaChequeo").value = fechaHoraChile();
   }
   readHeader();
   if(!normRut(state.header.rut) || !state.header.semanaDel){ $("msg").textContent = "Falta RUT y fecha de semana."; return; }
@@ -376,6 +376,13 @@ let trabajadorRut = localStorage.getItem("trabRut") || "";
 // Firestore no admite arreglos dentro de arreglos: se guarda un campo por día (Lun, Mar...).
 const aObj = resp => Object.fromEntries(DIAS.map((d,j)=>[d, resp[j]]));
 const aArray = r => Array.isArray(r) ? r : DIAS.map(d=>(r && r[d]) || Array(11).fill(""));
+
+// Formato dd-mm-aaaa hh:mm, en hora de Chile.
+function fechaHoraChile(){
+  const p = new Intl.DateTimeFormat("es-CL", {timeZone:"America/Santiago", day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit", hourCycle:"h23"}).formatToParts(new Date());
+  const g = t => p.find(x => x.type === t).value;
+  return `${g("day")}-${g("month")}-${g("year")} ${g("hour")}:${g("minute")}`;
+}
 
 const fechaLocal = d =>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 
