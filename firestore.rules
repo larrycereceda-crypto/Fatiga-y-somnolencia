@@ -27,9 +27,12 @@ service cloud.firestore {
         ];
     }
 
+    // Trabajadores pueden leer y actualizar un registro solo si conocen su ID (RUT_lunes),
+    // pero no listar la colección. Los supervisores ven todo.
     match /checklists/{registro} {
       allow create: if trabajador() || autorizado();
-      allow read, update: if autorizado();
+      allow get, update: if trabajador() || autorizado();
+      allow list: if autorizado();
       allow delete: if administrador();
     }
 

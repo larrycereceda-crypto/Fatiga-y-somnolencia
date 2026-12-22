@@ -164,6 +164,7 @@ const CAMPOS = ["rut","conductor","empresa","faena","patente","semanaDel","seman
 
 let state = { header:{}, resp: DIAS.map(()=>Array(11).fill("")) };
 let db = null, currentId = null;
+let diaPermitido = null; // trabajador: solo puede marcar el día de hoy (0 = lunes)
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
@@ -187,7 +188,7 @@ function renderGrid(){
           DIAS.map(d=>`<th>${d}</th>`).join("") + `</tr></thead><tbody>`;
   PREG.forEach((q,i)=>{
     h += `<tr><td class="q"><span class="n">${i+1}</span>${esc(q)}</td>` +
-      DIAS.map((d,j)=>`<td><select data-d="${j}" data-q="${i}" aria-label="${esc(d)} pregunta ${i+1}">
+      DIAS.map((d,j)=>`<td><select ${diaPermitido!==null && j!==diaPermitido ? "disabled" : ""} data-d="${j}" data-q="${i}" aria-label="${esc(d)} pregunta ${i+1}">
         <option value="">—</option><option ${state.resp[j][i]==="SÍ"?"selected":""}>SÍ</option><option ${state.resp[j][i]==="NO"?"selected":""}>NO</option></select></td>`).join("") + `</tr>`;
   });
   h += `<tr class="res"><td class="q">RESULTADO DIARIO (automático)</td>` +
@@ -332,16 +333,39 @@ $("btnLogin").onclick = async ()=>{
 // ---- Trabajadores: RUT + clave común, con sesión anónima (solo pueden crear registros) ----
 let trabajadorRut = localStorage.getItem("trabRut") || "";
 
-function iniciarTrabajador(){
+const fechaLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+
+async function iniciarTrabajador(){
   $("who").textContent = "Trabajador: " + trabajadorRut;
   $("login").classList.add("hidden");
   $("loginTrab").classList.add("hidden");
   $("btnSalir").classList.remove("hidden");
   document.querySelectorAll(".sup").forEach(e=>e.classList.add("hidden"));
   $("app").classList.remove("hidden");
-  state = { header:{ rut: trabajadorRut }, resp: DIAS.map(()=>Array(11).fill("")) };
+
+  // Semana actual (lunes a domingo, hora de Chile) y día de hoy.
+  const [y,m,d] = new Date().toLocaleDateString("en-CA",{timeZone:"America/Santiago"}).split("-").map(Number);
+  const idx = (new Date(y,m-1,d).getDay()+6)%7; // lunes = 0
+  const lunes = new Date(y,m-1,d-idx), domingo = new Date(y,m-1,d-idx+6);
+  diaPermitido = idx;
+
+  const header = { rut: trabajadorRut, semanaDel: fechaLocal(lunes), semanaAl: fechaLocal(domingo) };
+  let resp = DIAS.map(()=>Array(11).fill(""));
+  try{
+    const snap = await db.collection("checklists").doc(normRut(trabajadorRut)+"_"+header.semanaDel).get();
+    if(snap.exists){
+      const data = snap.data();
+      resp = data.resp || resp;
+      Object.assign(header, data.header || {}, { rut: trabajadorRut, semanaDel: header.semanaDel, semanaAl: header.semanaAl });
+    }
+  }catch(e){ $("msg").textContent = "No se pudo cargar la semana: " + e.message; }
+
+  state = { header, resp };
   $("rut").readOnly = true;
+  $("semanaDel").disabled = true;
+  $("semanaAl").disabled = true;
   writeHeader(); renderGrid();
+  $("msg").textContent = "Solo puedes marcar hoy (" + DIAS[idx] + "). Los otros días los ve el supervisor.";
   CAMPOS.forEach(id=>$(id).addEventListener("input",readHeader));
   $("btnSave").onclick = save;
 }
