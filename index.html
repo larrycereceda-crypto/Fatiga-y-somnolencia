@@ -80,6 +80,11 @@ button.alt{background:transparent;color:var(--accent);border:1px solid var(--acc
   <p class="sub" style="margin:8px 0 0">Escribe el RUT y pulsa "Buscar semana actual": carga el registro de la semana que incluye hoy, o el más reciente de ese conductor.</p>
 </section>
 
+<section id="comprobante" class="hidden">
+  <h2>Comprobante de registro</h2>
+  <div id="compBody"></div>
+</section>
+
 <section>
   <h2>Datos del registro</h2>
   <div class="grid">
@@ -249,6 +254,34 @@ async function refreshList(){
   }catch(e){ $("msg").textContent = "No se pudo leer la lista: " + e.message; }
 }
 
+// Código corto para el comprobante (identifica el registro y la hora de guardado).
+function hashCorto(s){
+  let h = 5381;
+  for(const c of s) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
+  return (h >>> 0).toString(16).toUpperCase().padStart(8, "0");
+}
+
+function mostrarComprobante(){
+  const idx = diaPermitido;
+  const res = dayResult(state.resp[idx]);
+  const hora = new Date().toLocaleString("es-CL", {timeZone:"America/Santiago"});
+  const codigo = hashCorto(currentId + "|" + state.updated);
+  $("compBody").innerHTML = `
+    <table style="min-width:0">
+      <tr><th style="text-align:left">RUT</th><td style="text-align:left">${esc(state.header.rut)}</td></tr>
+      <tr><th style="text-align:left">Semana</th><td style="text-align:left">${esc(state.header.semanaDel)} al ${esc(state.header.semanaAl)}</td></tr>
+      <tr><th style="text-align:left">Día registrado</th><td style="text-align:left">${DIAS[idx]}</td></tr>
+      <tr><th style="text-align:left">Resultado del día</th><td style="text-align:left">${badge(res)}</td></tr>
+      <tr><th style="text-align:left">Guardado</th><td style="text-align:left">${esc(hora)}</td></tr>
+      <tr><th style="text-align:left">Código de comprobante</th><td style="text-align:left"><strong>${codigo}</strong></td></tr>
+    </table>
+    <p class="sub">Muestra esta pantalla al supervisor. Él puede buscar el RUT en el sistema y verificar el código.</p>
+    <button class="alt" type="button" id="btnCerrarComp">Cerrar comprobante</button>`;
+  $("comprobante").classList.remove("hidden");
+  $("btnCerrarComp").onclick = ()=>$("comprobante").classList.add("hidden");
+  $("comprobante").scrollIntoView({behavior:"smooth"});
+}
+
 async function save(){
   readHeader();
   if(!normRut(state.header.rut) || !state.header.semanaDel){ $("msg").textContent = "Falta RUT y fecha de semana."; return; }
@@ -257,6 +290,7 @@ async function save(){
   try{
     await db.collection("checklists").doc(currentId).set({header:state.header, rutNorm:normRut(state.header.rut), resp:state.resp, updated:state.updated, creadoPor: auth.currentUser.email || ("trabajador " + normRut(state.header.rut))});
     $("msg").textContent = "Guardado: " + currentId;
+    if(auth.currentUser.isAnonymous) mostrarComprobante();
     if(!auth.currentUser.isAnonymous) await refreshList();
     $("pick").value = currentId;
   }catch(e){ $("msg").textContent = "Error al guardar: " + e.message; }
