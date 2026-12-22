@@ -108,7 +108,7 @@ button.alt{background:transparent;color:var(--accent);border:1px solid var(--acc
   <h2>Firmas y verificación</h2>
   <div class="grid">
     <label>Firma y nombre del conductor/operador <input id="firmaConductor"></label>
-    <label>Fecha / hora de chequeo <input id="fechaChequeo" type="datetime-local"></label>
+    <label>Fecha y hora del registro (automática) <input id="fechaChequeo" type="text" disabled></label>
   </div>
   <div class="bar">
     <button id="btnSave" type="button">Guardar</button>
@@ -284,6 +284,10 @@ function mostrarComprobante(){
 }
 
 async function save(){
+  // Fecha y hora del registro: la fija el trabajador al guardar y no cambia después.
+  if(auth.currentUser.isAnonymous || !$("fechaChequeo").value){
+    $("fechaChequeo").value = new Date().toLocaleString("es-CL", {timeZone:"America/Santiago"});
+  }
   readHeader();
   if(!normRut(state.header.rut) || !state.header.semanaDel){ $("msg").textContent = "Falta RUT y fecha de semana."; return; }
   currentId = makeId();
@@ -342,6 +346,7 @@ async function backup(){
 }
 
 function iniciarApp(email){
+  diaPermitido = -1; // supervisor: solo lectura de las 11 preguntas
   $("who").textContent = "Sesión: " + email;
   $("login").classList.add("hidden");
   $("loginTrab").classList.add("hidden");
@@ -382,6 +387,7 @@ async function iniciarTrabajador(){
   document.querySelectorAll(".sup").forEach(e=>e.classList.add("hidden"));
   $("app").classList.remove("hidden");
 
+  $("btnDelete").classList.add("hidden");
   // Semana actual (lunes a domingo, hora de Chile) y día de hoy.
   const [y,m,d] = new Date().toLocaleDateString("en-CA",{timeZone:"America/Santiago"}).split("-").map(Number);
   const idx = (new Date(y,m-1,d).getDay()+6)%7; // lunes = 0

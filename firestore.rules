@@ -31,7 +31,11 @@ service cloud.firestore {
     // pero no listar la colección. Los supervisores ven todo.
     match /checklists/{registro} {
       allow create: if trabajador() || autorizado();
-      allow get, update: if trabajador() || autorizado();
+      allow get: if trabajador() || autorizado();
+      // El trabajador puede actualizar su registro; el supervisor puede editar datos del
+      // encabezado, pero no las respuestas de las 11 preguntas.
+      allow update: if trabajador()
+        || (autorizado() && request.resource.data.resp == resource.data.resp);
       allow list: if autorizado();
       allow delete: if administrador();
     }
