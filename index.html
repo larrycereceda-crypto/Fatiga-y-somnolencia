@@ -56,18 +56,24 @@ button.alt{background:transparent;color:var(--accent);border:1px solid var(--acc
 <section>
   <h2>Cargar registro guardado</h2>
   <div class="bar">
+    <label style="min-width:200px">Buscar por RUT
+      <input id="buscarRut" placeholder="12345678-9">
+    </label>
+    <button class="alt" id="btnBuscar" type="button">Buscar semana actual</button>
     <label style="min-width:280px">Registros
       <select id="pick"><option value="">— Nuevo registro —</option></select>
     </label>
     <button class="alt" id="btnLoad" type="button">Abrir</button>
     <button class="alt" id="btnNew" type="button">Nuevo</button>
   </div>
+  <p class="sub" style="margin:8px 0 0">Escribe el RUT y pulsa "Buscar semana actual": carga el registro de la semana que incluye hoy, o el más reciente de ese conductor.</p>
 </section>
 
 <section>
   <h2>Datos del registro</h2>
   <div class="grid">
-    <label>Conductor / RUT <input id="conductor" placeholder="Nombre y RUT"></label>
+    <label>RUT conductor <input id="rut" placeholder="12345678-9"></label>
+    <label>Nombre del conductor <input id="conductor"></label>
     <label>Empresa / Contrato <input id="empresa"></label>
     <label>Faena / Área <input id="faena"></label>
     <label>Patente / Equipo <input id="patente"></label>
@@ -141,7 +147,7 @@ const PREG = [
  "¿Considero que NO estoy en condiciones seguras para conducir?"
 ];
 const DIAS = ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
-const CAMPOS = ["conductor","empresa","faena","patente","semanaDel","semanaAl","turno","supervisor","firmaConductor","firmaSupervisor","fechaChequeo"];
+const CAMPOS = ["rut","conductor","empresa","faena","patente","semanaDel","semanaAl","turno","supervisor","firmaConductor","firmaSupervisor","fechaChequeo"];
 
 let state = { header:{}, resp: DIAS.map(()=>Array(11).fill("")) };
 let db = null, currentId = null;
@@ -188,10 +194,30 @@ function writeHeader(){
   CAMPOS.forEach(k=>{ $(k).value = state.header?.[k] ?? ""; });
 }
 
+// RUT sin puntos, guion ni dígito verificador mal escrito: "12.345.678-9" -> "12345678-9"
+function normRut(r){
+  const s = String(r||"").toUpperCase().replace(/[^0-9K]/g,"");
+  return s.length > 1 ? s.slice(0,-1) + "-" + s.slice(-1) : s;
+}
 function makeId(){
-  const h = state.header;
-  const base = (h.conductor||"sin-conductor").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-  return base + "_" + (h.semanaDel||"sin-semana");
+  return normRut($("rut").value) + "_" + ($("semanaDel").value || "sin-semana");
+}
+
+async function buscarRut(){
+  const r = normRut($("buscarRut").value);
+  if(!r){ $("msg").textContent = "Escribe un RUT para buscar."; return; }
+  try{
+    const snap = await db.collection("checklists").where("rutNorm","==",r).get();
+    const hoy = new Date().toISOString().slice(0,10);
+    const regs = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    if(!regs.length){ $("msg").textContent = "No hay registros para ese RUT. Puedes crear uno nuevo."; return; }
+    regs.sort((a,b)=>(b.header?.semanaDel||"").localeCompare(a.header?.semanaDel||""));
+    const actual = regs.find(x => x.header?.semanaDel <= hoy && hoy <= (x.header?.semanaAl||"9999-12-31"));
+    const elegido = actual || regs[0];
+    state = { header:elegido.header||{}, resp:elegido.resp||DIAS.map(()=>Array(11).fill("")) };
+    currentId = elegido.id; writeHeader(); renderGrid();
+    $("msg").textContent = (actual ? "Semana actual" : "Registro más reciente (no hay semana actual)") + " cargado: " + elegido.id;
+  }catch(e){ $("msg").textContent = "Error al buscar: " + e.message; }
 }
 
 async function refreshList(){
@@ -211,11 +237,11 @@ async function refreshList(){
 
 async function save(){
   readHeader();
-  if(!state.header.conductor || !state.header.semanaDel){ $("msg").textContent = "Falta conductor y fecha de semana."; return; }
-  currentId = currentId || makeId();
+  if(!normRut(state.header.rut) || !state.header.semanaDel){ $("msg").textContent = "Falta RUT y fecha de semana."; return; }
+  currentId = makeId();
   state.updated = new Date().toISOString();
   try{
-    await db.collection("checklists").doc(currentId).set({header:state.header, resp:state.resp, updated:state.updated, creadoPor: auth.currentUser.email});
+    await db.collection("checklists").doc(currentId).set({header:state.header, rutNorm:normRut(state.header.rut), resp:state.resp, updated:state.updated, creadoPor: auth.currentUser.email});
     $("msg").textContent = "Guardado: " + currentId;
     await refreshList();
     $("pick").value = currentId;
@@ -274,6 +300,7 @@ function iniciarApp(email){
   CAMPOS.forEach(id=>$(id).addEventListener("input",readHeader));
   $("btnSave").onclick = save;
   $("btnLoad").onclick = openSel;
+  $("btnBuscar").onclick = buscarRut;
   $("btnNew").onclick = newRecord;
   $("btnDelete").onclick = removeRec;
   $("btnBackup").onclick = backup;
