@@ -108,7 +108,6 @@ button.alt{background:transparent;color:var(--accent);border:1px solid var(--acc
   <h2>Firmas y verificación</h2>
   <div class="grid">
     <label>Firma y nombre del conductor/operador <input id="firmaConductor"></label>
-    <label>Firma y nombre supervisor que verifica <input id="firmaSupervisor"></label>
     <label>Fecha / hora de chequeo <input id="fechaChequeo" type="datetime-local"></label>
   </div>
   <div class="bar">
@@ -163,7 +162,7 @@ const PREG = [
  "¿Considero que NO estoy en condiciones seguras para conducir?"
 ];
 const DIAS = ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
-const CAMPOS = ["rut","conductor","empresa","faena","patente","semanaDel","semanaAl","firmaConductor","firmaSupervisor","fechaChequeo"];
+const CAMPOS = ["rut","conductor","empresa","faena","patente","semanaDel","semanaAl","firmaConductor","fechaChequeo"];
 
 let state = { header:{}, resp: DIAS.map(()=>Array(11).fill("")) };
 let db = null, currentId = null;
