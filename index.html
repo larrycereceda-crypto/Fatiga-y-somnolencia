@@ -42,6 +42,7 @@ button.alt{background:transparent;color:var(--accent);border:1px solid var(--acc
   <h1>CMP · Check List de Fatiga y Somnolencia</h1>
   <div class="sub">Evaluación individual previa a cada turno · Conductores de vehículos y equipos móviles · Uso preventivo interno</div>
   <div class="sub" id="who"></div>
+  <button class="alt hidden" id="btnSalir" type="button" style="margin-top:8px">Salir</button>
 </header>
 
 <main>
@@ -52,8 +53,18 @@ button.alt{background:transparent;color:var(--accent);border:1px solid var(--acc
   <span class="msg" id="msgLogin"></span>
 </section>
 
+<section id="loginTrab">
+  <h2>Ingreso de trabajadores</h2>
+  <div class="bar" style="margin-top:0">
+    <label>RUT <input id="trabRut" placeholder="12345678-9"></label>
+    <label>Clave <input id="trabClave" type="password" inputmode="numeric"></label>
+    <button id="btnTrab" type="button">Ingresar</button>
+    <span class="msg" id="msgTrab"></span>
+  </div>
+</section>
+
 <div id="app" class="hidden">
-<section>
+<section class="sup">
   <h2>Cargar registro guardado</h2>
   <div class="bar">
     <label style="min-width:200px">Buscar por RUT
@@ -104,7 +115,7 @@ button.alt{background:transparent;color:var(--accent);border:1px solid var(--acc
   </div>
 </section>
 
-<section>
+<section class="sup">
   <h2>Registros guardados</h2>
   <div class="bar" style="margin-top:0">
     <button class="alt" id="btnBackup" type="button">Copiar respaldo completo (JSON)</button>
@@ -132,6 +143,8 @@ const firebaseConfig = {
 const SUPERVISORES = ["cecilia.cereceda@gmail.com", "larry.cereceda@gmail.com"];
 // Quienes pueden eliminar registros.
 const ADMINISTRADORES = ["cecilia.cereceda@gmail.com", "larry.cereceda@gmail.com"];
+// Clave común para trabajadores (es una barrera de conveniencia, no de seguridad).
+const CLAVE_TRABAJADOR = "1234";
 
 const PREG = [
  "¿Dormí menos de 6 horas en las últimas 24 horas?",
@@ -241,9 +254,9 @@ async function save(){
   currentId = makeId();
   state.updated = new Date().toISOString();
   try{
-    await db.collection("checklists").doc(currentId).set({header:state.header, rutNorm:normRut(state.header.rut), resp:state.resp, updated:state.updated, creadoPor: auth.currentUser.email});
+    await db.collection("checklists").doc(currentId).set({header:state.header, rutNorm:normRut(state.header.rut), resp:state.resp, updated:state.updated, creadoPor: auth.currentUser.email || ("trabajador " + normRut(state.header.rut))});
     $("msg").textContent = "Guardado: " + currentId;
-    await refreshList();
+    if(!auth.currentUser.isAnonymous) await refreshList();
     $("pick").value = currentId;
   }catch(e){ $("msg").textContent = "Error al guardar: " + e.message; }
 }
@@ -295,6 +308,9 @@ async function backup(){
 function iniciarApp(email){
   $("who").textContent = "Sesión: " + email;
   $("login").classList.add("hidden");
+  $("loginTrab").classList.add("hidden");
+  $("btnSalir").classList.remove("hidden");
+  document.querySelectorAll(".sup").forEach(e=>e.classList.remove("hidden"));
   $("app").classList.remove("hidden");
   renderGrid();
   CAMPOS.forEach(id=>$(id).addEventListener("input",readHeader));
@@ -313,8 +329,49 @@ $("btnLogin").onclick = async ()=>{
   catch(e){ $("msgLogin").textContent = "No se pudo ingresar: " + e.message; }
 };
 
+// ---- Trabajadores: RUT + clave común, con sesión anónima (solo pueden crear registros) ----
+let trabajadorRut = localStorage.getItem("trabRut") || "";
+
+function iniciarTrabajador(){
+  $("who").textContent = "Trabajador: " + trabajadorRut;
+  $("login").classList.add("hidden");
+  $("loginTrab").classList.add("hidden");
+  $("btnSalir").classList.remove("hidden");
+  document.querySelectorAll(".sup").forEach(e=>e.classList.add("hidden"));
+  $("app").classList.remove("hidden");
+  state = { header:{ rut: trabajadorRut }, resp: DIAS.map(()=>Array(11).fill("")) };
+  $("rut").readOnly = true;
+  writeHeader(); renderGrid();
+  CAMPOS.forEach(id=>$(id).addEventListener("input",readHeader));
+  $("btnSave").onclick = save;
+}
+
+$("btnTrab").onclick = async ()=>{
+  const rut = normRut($("trabRut").value);
+  if(!rut){ $("msgTrab").textContent = "Escribe tu RUT."; return; }
+  if($("trabClave").value !== CLAVE_TRABAJADOR){ $("msgTrab").textContent = "Clave incorrecta."; return; }
+  try{
+    trabajadorRut = rut; localStorage.setItem("trabRut", rut);
+    await auth.signInAnonymously();
+    await db.collection("trabajadores").doc(rut).set({rut, ultimoIngreso: new Date().toISOString()}, {merge:true});
+  }catch(e){ $("msgTrab").textContent = "No se pudo ingresar: " + e.message; }
+};
+
+$("btnSalir").onclick = async ()=>{
+  localStorage.removeItem("trabRut"); trabajadorRut = "";
+  await auth.signOut();
+};
+
 auth.onAuthStateChanged(async user=>{
-  if(!user) return;
+  if(!user){
+    $("app").classList.add("hidden");
+    $("login").classList.remove("hidden");
+    $("loginTrab").classList.remove("hidden");
+    $("btnSalir").classList.add("hidden");
+    $("who").textContent = "";
+    return;
+  }
+  if(user.isAnonymous){ iniciarTrabajador(); return; }
   const email = (user.email||"").toLowerCase();
   if(!SUPERVISORES.map(s=>s.toLowerCase()).includes(email)){
     $("msgLogin").textContent = "Esta cuenta no está autorizada. Pide acceso al administrador.";
