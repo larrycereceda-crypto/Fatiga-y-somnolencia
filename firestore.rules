@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Solo cuentas de Google autorizadas (misma lista que SUPERVISORES en index.html).
+    function autorizado() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          // "supervisor1@empresa.cl",
+          // "supervisor2@empresa.cl"
+        ];
+    }
+
+    match /checklists/{registro} {
+      allow read, create, update, delete: if autorizado();
+    }
+
+    match /{otro=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -3,12 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Check List Fatiga y Somnolencia · Llenado digital</title>
-<meta name="claude:search" content="Formulario digital del check list de fatiga y somnolencia para conductores de equipos móviles en faena minera. Permite marcar SÍ/NO por día de la semana, calcula el resultado diario y guarda cada semana en una base de datos para consulta del supervisor.">
+<title>Check List Fatiga y Somnolencia · CMP</title>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--muted:#5d6878;--line:#d9dee6;--ok:#17794a;--okbg:#e3f4ea;--bad:#b42318;--badbg:#fde8e6;--warn:#9a6700;--warnbg:#fff4d6;--accent:#1f4e79}
 @media (prefers-color-scheme:dark){:root{--bg:#131820;--card:#1b222d;--ink:#e8edf3;--muted:#9aa6b6;--line:#2c3644;--ok:#5fd39a;--okbg:#17372a;--bad:#ff8a80;--badbg:#3d1f1d;--warn:#f5c35b;--warnbg:#3a3117;--accent:#7fb2e5}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 header{padding:18px 20px 10px}
@@ -19,7 +17,7 @@ section{background:var(--card);border:1px solid var(--line);border-radius:12px;p
 h2{font-size:15px;margin:0 0 12px;color:var(--accent)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
-input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{border-collapse:collapse;width:100%;min-width:760px}
 th,td{border-bottom:1px solid var(--line);padding:6px;text-align:center;vertical-align:middle}
@@ -36,22 +34,29 @@ tr.res td{font-weight:700}
 button{font:inherit;border:0;border-radius:8px;padding:9px 14px;background:var(--accent);color:#fff;cursor:pointer}
 button.alt{background:transparent;color:var(--accent);border:1px solid var(--accent)}
 .msg{font-size:13px;color:var(--muted);margin-left:4px}
-.dbstate{font-size:12px;color:var(--muted)}
-.list td{text-align:left}
+.hidden{display:none!important}
 </style>
 </head>
 <body>
 <header>
   <h1>CMP · Check List de Fatiga y Somnolencia</h1>
   <div class="sub">Evaluación individual previa a cada turno · Conductores de vehículos y equipos móviles · Uso preventivo interno</div>
-  <div class="dbstate" id="dbstate">Conectando con la base de datos…</div>
+  <div class="sub" id="who"></div>
 </header>
-<main>
 
+<main>
+<section id="login">
+  <h2>Ingreso de supervisores</h2>
+  <p class="sub">Inicia sesión con tu cuenta de Google autorizada.</p>
+  <button id="btnLogin" type="button">Ingresar con Google</button>
+  <span class="msg" id="msgLogin"></span>
+</section>
+
+<div id="app" class="hidden">
 <section>
   <h2>Cargar registro guardado</h2>
   <div class="bar">
-    <label style="min-width:280px">Registros de la base de datos
+    <label style="min-width:280px">Registros
       <select id="pick"><option value="">— Nuevo registro —</option></select>
     </label>
     <button class="alt" id="btnLoad" type="button">Abrir</button>
@@ -74,10 +79,8 @@ button.alt{background:transparent;color:var(--accent);border:1px solid var(--acc
 </section>
 
 <section>
-  <h2>Autoevaluación diaria — marcar SÍ / NO en cada día, antes de iniciar la conducción</h2>
-  <div class="scroll">
-    <table id="grid"></table>
-  </div>
+  <h2>Autoevaluación diaria: marcar SÍ / NO en cada día, antes de iniciar la conducción</h2>
+  <div class="scroll"><table id="grid"></table></div>
   <div class="criterio"><strong>Criterio de actuación:</strong> una o más respuestas SÍ: no iniciar o interrumpir la conducción en lugar seguro; informar inmediatamente al supervisor y gestionar evaluación.</div>
 </section>
 
@@ -89,25 +92,39 @@ button.alt{background:transparent;color:var(--accent);border:1px solid var(--acc
     <label>Fecha / hora de chequeo <input id="fechaChequeo" type="datetime-local"></label>
   </div>
   <div class="bar">
-    <button id="btnSave" type="button">Guardar en base de datos</button>
+    <button id="btnSave" type="button">Guardar</button>
     <button class="alt" id="btnDelete" type="button">Eliminar registro</button>
     <span class="msg" id="msg"></span>
   </div>
 </section>
 
 <section>
-  <h2>Resumen de registros guardados</h2>
+  <h2>Registros guardados</h2>
   <div class="bar" style="margin-top:0">
     <button class="alt" id="btnBackup" type="button">Copiar respaldo completo (JSON)</button>
     <span class="msg" id="msgBackup"></span>
   </div>
-  <div class="scroll">
-    <table class="list" id="resumen"><tr><td>Sin datos todavía.</td></tr></table>
-  </div>
+  <div class="scroll"><table class="list" id="resumen"><tr><td>Sin datos todavía.</td></tr></table></div>
 </section>
-
+</div>
 </main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore-compat.js"></script>
 <script>
+// Configuración pública del proyecto Firebase (la seguridad la dan las reglas de Firestore).
+const firebaseConfig = {
+  apiKey: "AIzaSyC0CCljZJSbFey51yRXFdhPxmZlxLCqQqU",
+  authDomain: "fatiga-somnolencia.firebaseapp.com",
+  projectId: "fatiga-somnolencia",
+  storageBucket: "fatiga-somnolencia.firebasestorage.app",
+  messagingSenderId: "1015091884530",
+  appId: "1:1015091884530:web:fdc2149ce7ed3e0599bb6b"
+};
+// Correos autorizados (también deben estar en firestore.rules).
+const SUPERVISORES = [];
+
 const PREG = [
  "¿Dormí menos de 6 horas en las últimas 24 horas?",
  "¿Tuve sueño insuficiente, interrumpido o no reparador?",
@@ -122,10 +139,14 @@ const PREG = [
  "¿Considero que NO estoy en condiciones seguras para conducir?"
 ];
 const DIAS = ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
-const HDR = ["conductor","empresa","faena","patente","semanaDel","semanaAl","turno","supervisor","firmaConductor","firmaSupervisor","fechaChequeo"];
+const CAMPOS = ["conductor","empresa","faena","patente","semanaDel","semanaAl","turno","supervisor","firmaConductor","firmaSupervisor","fechaChequeo"];
 
 let state = { header:{}, resp: DIAS.map(()=>Array(11).fill("")) };
-let db = null, docs = [], currentId = null;
+let db = null, currentId = null;
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+db = firebase.firestore();
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -153,17 +174,16 @@ function renderGrid(){
   $("grid").innerHTML = h;
   $("grid").querySelectorAll("select").forEach(s=>s.addEventListener("change",e=>{
     state.resp[+e.target.dataset.d][+e.target.dataset.q] = e.target.value;
-    renderGrid(); persistLocal(); hotSnap();
+    renderGrid();
   }));
 }
 
 function readHeader(){
-  const map = {conductor:"conductor",empresa:"empresa",faena:"faena",patente:"patente",semanaDel:"semanaDel",semanaAl:"semanaAl",turno:"turno",supervisor:"supervisor",firmaConductor:"firmaConductor",firmaSupervisor:"firmaSupervisor",fechaChequeo:"fechaChequeo"};
   state.header = {};
-  Object.keys(map).forEach(k=>state.header[k] = $(map[k]).value);
+  CAMPOS.forEach(k=>state.header[k] = $(k).value);
 }
 function writeHeader(){
-  Object.keys(state.header||{}).forEach(k=>{ if($(k)) $(k).value = state.header[k] ?? ""; });
+  CAMPOS.forEach(k=>{ $(k).value = state.header?.[k] ?? ""; });
 }
 
 function makeId(){
@@ -172,20 +192,16 @@ function makeId(){
   return base + "_" + (h.semanaDel||"sin-semana");
 }
 
-function persistLocal(){ try{ localStorage.setItem("cmp-fatiga-borrador", JSON.stringify(state)); }catch(e){} }
-let hotSnap = () => {};
-
 async function refreshList(){
-  if(!db){ $("resumen").innerHTML = `<tr><td>La base de datos no está disponible en esta vista.</td></tr>`; return; }
   try{
     const snap = await db.collection("checklists").get();
-    docs = snap.docs.map(d=>({id:d.id, data:d.data()}));
+    const docs = snap.docs.map(d=>({id:d.id, data:d.data()}));
     $("pick").innerHTML = `<option value="">— Nuevo registro —</option>` +
       docs.map(d=>`<option value="${esc(d.id)}">${esc(d.data.header?.conductor||d.id)} · semana ${esc(d.data.header?.semanaDel||"")}</option>`).join("");
-    let rows = docs.map(d=>{
+    const rows = docs.map(d=>{
       const r = d.data.resp || [];
       const noApto = r.filter(arr=>arr && arr.some(v=>v==="SÍ")).length;
-      return `<tr><td>${esc(d.data.header?.conductor||"")}</td><td>${esc(d.data.header?.patente||"")}</td><td>${esc(d.data.header?.semanaDel||"")} al ${esc(d.data.header?.semanaAl||"")}</td><td>${noApto} día(s) NO APTO de ${r.length}</td></tr>`;
+      return `<tr><td>${esc(d.data.header?.conductor||"")}</td><td>${esc(d.data.header?.patente||"")}</td><td>${esc(d.data.header?.semanaDel||"")} al ${esc(d.data.header?.semanaAl||"")}</td><td>${noApto} día(s) NO APTO</td></tr>`;
     }).join("");
     $("resumen").innerHTML = rows ? `<tr><th style="text-align:left">Conductor</th><th>Patente</th><th>Semana</th><th>Resultado</th></tr>${rows}` : `<tr><td>Sin registros guardados.</td></tr>`;
   }catch(e){ $("msg").textContent = "No se pudo leer la lista: " + e.message; }
@@ -196,9 +212,8 @@ async function save(){
   if(!state.header.conductor || !state.header.semanaDel){ $("msg").textContent = "Falta conductor y fecha de semana."; return; }
   currentId = currentId || makeId();
   state.updated = new Date().toISOString();
-  if(!db){ $("msg").textContent = "Sin base de datos: copia el registro desde el borrador local."; persistLocal(); return; }
   try{
-    await db.doc("checklists/"+currentId).set({header:state.header, resp:state.resp, updated:state.updated});
+    await db.collection("checklists").doc(currentId).set({header:state.header, resp:state.resp, updated:state.updated, creadoPor: auth.currentUser.email});
     $("msg").textContent = "Guardado: " + currentId;
     await refreshList();
     $("pick").value = currentId;
@@ -208,47 +223,32 @@ async function save(){
 async function openSel(){
   const id = $("pick").value;
   if(!id){ newRecord(); return; }
-  if(!db) return;
   try{
-    const snap = await db.doc("checklists/"+id).get();
+    const snap = await db.collection("checklists").doc(id).get();
     if(!snap.exists){ $("msg").textContent = "No encontrado."; return; }
     const d = snap.data();
     state = { header:d.header||{}, resp:d.resp||DIAS.map(()=>Array(11).fill("")) };
-    currentId = id; writeHeader(); renderGrid(); persistLocal();
+    currentId = id; writeHeader(); renderGrid();
     $("msg").textContent = "Abierto: " + id;
   }catch(e){ $("msg").textContent = "Error al abrir: " + e.message; }
 }
 
 function newRecord(){
   state = { header:{}, resp: DIAS.map(()=>Array(11).fill("")) };
-  currentId = null; writeHeader(); renderGrid(); persistLocal();
+  currentId = null; writeHeader(); renderGrid();
   $("msg").textContent = "Nuevo registro.";
 }
 
 async function removeRec(){
   if(!currentId){ $("msg").textContent = "Nada que eliminar."; return; }
-  if(!db){ return; }
   try{
-    await db.doc("checklists/"+currentId).delete();
+    await db.collection("checklists").doc(currentId).delete();
     $("msg").textContent = "Eliminado: " + currentId;
     newRecord(); await refreshList();
   }catch(e){ $("msg").textContent = "Error al eliminar: " + e.message; }
 }
 
-function start(saved){
-  state = saved?.state || state;
-  if(!saved?.state){ try{ const b = JSON.parse(localStorage.getItem("cmp-fatiga-borrador")||"null"); if(b) state=b; }catch(e){} }
-  writeHeader(); renderGrid();
-  ["conductor","empresa","faena","patente","semanaDel","semanaAl","turno","supervisor","firmaConductor","firmaSupervisor","fechaChequeo"].forEach(id=>$(id).addEventListener("input",()=>{readHeader();persistLocal();hotSnap();}));
-  $("btnSave").onclick = save;
-  $("btnLoad").onclick = openSel;
-  $("btnNew").onclick = newRecord;
-  $("btnDelete").onclick = removeRec;
-  $("btnBackup").onclick = backup;
-}
-
 async function backup(){
-  if(!db){ $("msgBackup").textContent = "Sin base de datos: no hay nada que respaldar."; return; }
   try{
     const snap = await db.collection("checklists").get();
     const payload = { exportado: new Date().toISOString(), total: snap.docs.length,
@@ -256,28 +256,43 @@ async function backup(){
     const text = JSON.stringify(payload, null, 2);
     try{
       await navigator.clipboard.writeText(text);
-      $("msgBackup").textContent = `Respaldo copiado (${payload.total} registros). Pégalo en un archivo y guárdalo.`;
+      $("msgBackup").textContent = `Respaldo copiado (${payload.total} registros).`;
     }catch(e){
+      $("msgBackup").textContent = `No se pudo copiar (${payload.total} registros). Revisa la consola.`;
       console.log(text);
-      $("msgBackup").textContent = `No se pudo copiar automáticamente (${payload.total} registros). Revisa la consola.`;
     }
   }catch(e){ $("msgBackup").textContent = "Error al respaldar: " + e.message; }
 }
 
-const hot = window.claude?.hot;
-hotSnap = () => hot?.snapshot?.(()=>state);
-const boot = d => start(d || {});
-if(hot?.ready) hot.ready(boot); else boot({});
+function iniciarApp(email){
+  $("who").textContent = "Sesión: " + email;
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  renderGrid();
+  CAMPOS.forEach(id=>$(id).addEventListener("input",readHeader));
+  $("btnSave").onclick = save;
+  $("btnLoad").onclick = openSel;
+  $("btnNew").onclick = newRecord;
+  $("btnDelete").onclick = removeRec;
+  $("btnBackup").onclick = backup;
+  refreshList();
+}
 
-(async()=>{
-  try{
-    const c = window.claude && window.claude.use ? await window.claude.use("db") : null;
-    if(!c){ $("dbstate").textContent = "Base de datos no disponible en esta vista (los datos quedan solo en este navegador)."; return; }
-    db = c;
-    $("dbstate").textContent = "Base de datos conectada.";
-    await refreshList();
-  }catch(e){ $("dbstate").textContent = "Base de datos no disponible: " + e.message; }
-})();
+$("btnLogin").onclick = async ()=>{
+  try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+  catch(e){ $("msgLogin").textContent = "No se pudo ingresar: " + e.message; }
+};
+
+auth.onAuthStateChanged(async user=>{
+  if(!user) return;
+  const email = (user.email||"").toLowerCase();
+  if(!SUPERVISORES.map(s=>s.toLowerCase()).includes(email)){
+    $("msgLogin").textContent = "Esta cuenta no está autorizada. Pide acceso al administrador.";
+    await auth.signOut();
+    return;
+  }
+  iniciarApp(email);
+});
 </script>
 </body>
 </html>
