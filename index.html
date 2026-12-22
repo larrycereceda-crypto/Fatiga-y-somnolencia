@@ -248,9 +248,13 @@ async function refreshList(){
     const rows = docs.map(d=>{
       const r = aArray(d.data.resp);
       const noApto = r.filter(arr=>arr && arr.some(v=>v==="SÍ")).length;
-      return `<tr><td>${esc(d.data.header?.conductor||"")}</td><td>${esc(d.data.header?.patente||"")}</td><td>${esc(d.data.header?.semanaDel||"")} al ${esc(d.data.header?.semanaAl||"")}</td><td>${noApto} día(s) NO APTO</td></tr>`;
+      const registrados = r.filter(arr=>arr && arr.every(v=>v!=="")).length;
+      const resultado = noApto > 0
+        ? `<span class="noapto">NO APTO (${noApto} día(s))</span>`
+        : `<span class="apto">APTO</span>`;
+      return `<tr><td>${esc(d.data.header?.conductor||"")}</td><td>${esc(d.data.header?.rut||d.data.rutNorm||"")}</td><td>${esc(d.data.header?.semanaDel||"")} al ${esc(d.data.header?.semanaAl||"")}</td><td>${resultado} · ${registrados}/7 días registrados</td></tr>`;
     }).join("");
-    $("resumen").innerHTML = rows ? `<tr><th style="text-align:left">Conductor</th><th>Patente</th><th>Semana</th><th>Resultado</th></tr>${rows}` : `<tr><td>Sin registros guardados.</td></tr>`;
+    $("resumen").innerHTML = rows ? `<tr><th style="text-align:left">Conductor</th><th>RUT</th><th>Semana</th><th>Resultado</th></tr>${rows}` : `<tr><td>Sin registros guardados.</td></tr>`;
   }catch(e){ $("msg").textContent = "No se pudo leer la lista: " + e.message; }
 }
 
