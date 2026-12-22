@@ -97,6 +97,10 @@ button.alt{background:transparent;color:var(--accent);border:1px solid var(--acc
 
 <section>
   <h2>Resumen de registros guardados</h2>
+  <div class="bar" style="margin-top:0">
+    <button class="alt" id="btnBackup" type="button">Copiar respaldo completo (JSON)</button>
+    <span class="msg" id="msgBackup"></span>
+  </div>
   <div class="scroll">
     <table class="list" id="resumen"><tr><td>Sin datos todavía.</td></tr></table>
   </div>
@@ -240,6 +244,24 @@ function start(saved){
   $("btnLoad").onclick = openSel;
   $("btnNew").onclick = newRecord;
   $("btnDelete").onclick = removeRec;
+  $("btnBackup").onclick = backup;
+}
+
+async function backup(){
+  if(!db){ $("msgBackup").textContent = "Sin base de datos: no hay nada que respaldar."; return; }
+  try{
+    const snap = await db.collection("checklists").get();
+    const payload = { exportado: new Date().toISOString(), total: snap.docs.length,
+      registros: snap.docs.map(d=>({id:d.id, ...d.data()})) };
+    const text = JSON.stringify(payload, null, 2);
+    try{
+      await navigator.clipboard.writeText(text);
+      $("msgBackup").textContent = `Respaldo copiado (${payload.total} registros). Pégalo en un archivo y guárdalo.`;
+    }catch(e){
+      console.log(text);
+      $("msgBackup").textContent = `No se pudo copiar automáticamente (${payload.total} registros). Revisa la consola.`;
+    }
+  }catch(e){ $("msgBackup").textContent = "Error al respaldar: " + e.message; }
 }
 
 const hot = window.claude?.hot;
