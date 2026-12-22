@@ -233,7 +233,7 @@ async function buscarRut(){
     regs.sort((a,b)=>(b.header?.semanaDel||"").localeCompare(a.header?.semanaDel||""));
     const actual = regs.find(x => x.header?.semanaDel <= hoy && hoy <= (x.header?.semanaAl||"9999-12-31"));
     const elegido = actual || regs[0];
-    state = { header:elegido.header||{}, resp:elegido.resp||DIAS.map(()=>Array(11).fill("")) };
+    state = { header:elegido.header||{}, resp:aArray(elegido.resp) };
     currentId = elegido.id; writeHeader(); renderGrid();
     $("msg").textContent = (actual ? "Semana actual" : "Registro más reciente (no hay semana actual)") + " cargado: " + elegido.id;
   }catch(e){ $("msg").textContent = "Error al buscar: " + e.message; }
@@ -246,7 +246,7 @@ async function refreshList(){
     $("pick").innerHTML = `<option value="">— Nuevo registro —</option>` +
       docs.map(d=>`<option value="${esc(d.id)}">${esc(d.data.header?.conductor||d.id)} · semana ${esc(d.data.header?.semanaDel||"")}</option>`).join("");
     const rows = docs.map(d=>{
-      const r = d.data.resp || [];
+      const r = aArray(d.data.resp);
       const noApto = r.filter(arr=>arr && arr.some(v=>v==="SÍ")).length;
       return `<tr><td>${esc(d.data.header?.conductor||"")}</td><td>${esc(d.data.header?.patente||"")}</td><td>${esc(d.data.header?.semanaDel||"")} al ${esc(d.data.header?.semanaAl||"")}</td><td>${noApto} día(s) NO APTO</td></tr>`;
     }).join("");
@@ -288,7 +288,7 @@ async function save(){
   currentId = makeId();
   state.updated = new Date().toISOString();
   try{
-    await db.collection("checklists").doc(currentId).set({header:state.header, rutNorm:normRut(state.header.rut), resp:state.resp, updated:state.updated, creadoPor: auth.currentUser.email || ("trabajador " + normRut(state.header.rut))});
+    await db.collection("checklists").doc(currentId).set({header:state.header, rutNorm:normRut(state.header.rut), resp:aObj(state.resp), updated:state.updated, creadoPor: auth.currentUser.email || ("trabajador " + normRut(state.header.rut))});
     $("msg").textContent = "Guardado: " + currentId;
     if(auth.currentUser.isAnonymous) mostrarComprobante();
     if(!auth.currentUser.isAnonymous) await refreshList();
@@ -303,7 +303,7 @@ async function openSel(){
     const snap = await db.collection("checklists").doc(id).get();
     if(!snap.exists){ $("msg").textContent = "No encontrado."; return; }
     const d = snap.data();
-    state = { header:d.header||{}, resp:d.resp||DIAS.map(()=>Array(11).fill("")) };
+    state = { header:d.header||{}, resp:aArray(d.resp) };
     currentId = id; writeHeader(); renderGrid();
     $("msg").textContent = "Abierto: " + id;
   }catch(e){ $("msg").textContent = "Error al abrir: " + e.message; }
@@ -367,7 +367,11 @@ $("btnLogin").onclick = async ()=>{
 // ---- Trabajadores: RUT + clave común, con sesión anónima (solo pueden crear registros) ----
 let trabajadorRut = localStorage.getItem("trabRut") || "";
 
-const fechaLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+// Firestore no admite arreglos dentro de arreglos: se guarda un campo por día (Lun, Mar...).
+const aObj = resp => Object.fromEntries(DIAS.map((d,j)=>[d, resp[j]]));
+const aArray = r => Array.isArray(r) ? r : DIAS.map(d=>(r && r[d]) || Array(11).fill(""));
+
+const fechaLocal = d =>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 
 async function iniciarTrabajador(){
   $("who").textContent = "Trabajador: " + trabajadorRut;
@@ -389,7 +393,7 @@ async function iniciarTrabajador(){
     const snap = await db.collection("checklists").doc(normRut(trabajadorRut)+"_"+header.semanaDel).get();
     if(snap.exists){
       const data = snap.data();
-      resp = data.resp || resp;
+      resp = aArray(data.resp);
       Object.assign(header, data.header || {}, { rut: trabajadorRut, semanaDel: header.semanaDel, semanaAl: header.semanaAl });
     }
   }catch(e){ $("msg").textContent = "No se pudo cargar la semana: " + e.message; }
